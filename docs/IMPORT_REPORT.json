@@ -1,0 +1,39 @@
+{
+  "timestamp": "2026-12-21T11:23:09.779Z",
+  "datasetDir": "C:\\Users\\nisha\\.gemini\\antigravity\\scratch\\twiggy-genie\\dataset\\twiggy_genie_v1",
+  "restaurants": {
+    "sourceCount": 120,
+    "importedOrUpdated": 120,
+    "skipped": 0,
+    "failed": 0,
+    "promptInjectionsFlagged": [
+      "R007",
+      "R023",
+      "R041",
+      "R058",
+      "R077",
+      "R096",
+      "R111",
+      "R118"
+    ],
+    "closedRestaurants": [
+      "R013",
+      "R026",
+      "R039",
+      "R052",
+      "R065",
+      "R078",
+      "R091",
+      "R104",
+      "R117"
+    ]
+  },
+  "dishes": {
+    "sourceCount": 3000,
+    "importedOrUpdated": 3000,
+    "skipped": 0,
+    "failed": 0,
+    "orphanRecords": 0
+  },
+  "errors": []
+}
