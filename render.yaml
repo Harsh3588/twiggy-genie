@@ -4,8 +4,8 @@ services:
     runtime: node
     plan: free
     rootDir: backend
-    buildCommand: npm install --include=dev && npx prisma generate && npm run build
-    startCommand: npx prisma migrate deploy && node dist/scripts/import-dataset.js && node dist/index.js
+    buildCommand: npm install --include=dev && npx prisma generate && npm run build && npx prisma migrate deploy && node dist/scripts/import-dataset.js --if-empty
+    startCommand: node dist/index.js
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV

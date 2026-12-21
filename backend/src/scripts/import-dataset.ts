@@ -231,17 +231,28 @@ export async function runDatasetImport(customDatasetDir?: string): Promise<Impor
 }
 
 if (require.main === module) {
-  runDatasetImport()
-    .then((report) => {
-      const reportPath = path.resolve(__dirname, '../../../docs/IMPORT_REPORT.json');
-      fs.mkdirSync(path.dirname(reportPath), { recursive: true });
-      fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
-      console.log('=== Twiggy Genie Dataset Import Report ===');
-      console.log(JSON.stringify(report, null, 2));
-      if (report.restaurants.failed > 0 || report.dishes.failed > 0) {
-        process.exitCode = 1;
+  const onlyIfEmpty = process.argv.includes('--if-empty');
+  (async () => {
+    if (onlyIfEmpty) {
+      const [restCount, dishCount] = await Promise.all([
+        prisma.restaurant.count(),
+        prisma.dish.count(),
+      ]);
+      if (restCount >= 120 && dishCount >= 3000) {
+        console.log(`Dataset already seeded (${restCount} restaurants, ${dishCount} dishes). Skipping import.`);
+        return;
       }
-    })
+    }
+    const report = await runDatasetImport();
+    const reportPath = path.resolve(__dirname, '../../../docs/IMPORT_REPORT.json');
+    fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+    fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
+    console.log('=== Twiggy Genie Dataset Import Report ===');
+    console.log(JSON.stringify(report, null, 2));
+    if (report.restaurants.failed > 0 || report.dishes.failed > 0) {
+      process.exitCode = 1;
+    }
+  })()
     .catch((err) => {
       console.error('Dataset import failed:', err);
       process.exit(1);
