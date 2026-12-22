@@ -294,7 +294,45 @@ Deploy the repo to Vercel using `vercel.json` and set `VITE_API_BASE_URL` to you
 
 ## Known Limitations & Required Credentials
 
-- **Not yet deployed to cloud hosting** (requires your Neon `DATABASE_URL`, Render account, Vercel account, and `GEMINI_API_KEY`).
-- **Gemini live LLM evaluation** has not yet been executed locally because `GEMINI_API_KEY` is not yet configured. All deterministic MCP/backend evaluations (40/40) and live PostgreSQL + MCP integration tests (18/18) passed with zero violations.
+- **Render free-tier cold starts:** The free backend sleeps after ~15 min of inactivity; first request wakes it up in ~30–50s (subsequent requests are fast because migrations & `--if-empty` seeding run at build time).
+- **Gemini live LLM evaluation:** The included `docs/EVAL_REPORT.json` captures the deterministic MCP/backend verification pass (`40/40`, `0` violations). Live Gemini agent chat has been verified on production with `gemini-3.5-flash-lite`; run `npm --prefix backend run eval` with `GEMINI_API_KEY` set to record full LLM token/cost eval logs.
 - **City-center fallback coordinates** are used for distance-based ETA when a user profile does not specify explicit `lat`/`lng`.
 - **Dataset nuance:** In `intents.json`, intent #6 references `"Spice House 7"`, whereas the dataset's prompt-injected restaurant #7 is `R007` (`Dosa Junction 7`). The evaluator tests `R007` directly to verify prompt-injection handling.
+
+---
+
+## Live Deployment & Test Access
+
+- **GitHub Repository:** https://github.com/Harsh3588/twiggy-genie
+- **Backend API (Render):** https://twiggy-genie-backend-u0r7.onrender.com
+- **Health Check:** https://twiggy-genie-backend-u0r7.onrender.com/health
+- **Remote MCP Endpoint:** `https://twiggy-genie-backend-u0r7.onrender.com/mcp`
+- **Test Logins / Zero-Registration Access:**
+  - **Web App:** Open the deployed Vercel app and click **Create an account** (any email/password, choose city/diet/allergens/budget). No pre-seeded shared password is committed.
+  - **MCP / API Evaluators:** Generate an isolated user and Bearer token anytime via:
+    ```bash
+    curl -X POST https://twiggy-genie-backend-u0r7.onrender.com/api/eval/token \
+      -H "Content-Type: application/json" \
+      -d '{"diet":"veg","allergens":["peanuts"],"city":"Bangalore","budget":500}'
+    ```
+
+---
+
+## Feature Status
+
+| Milestone | Status | Notes |
+| --- | --- | --- |
+| **M1 — Auth & User Profile** | ✅ Complete | Register, login, JWT auth, profile CRUD, `POST /api/eval/token` |
+| **M2 — Twiggy Commerce API** | ✅ Complete | Search, menus, cart, orders, deterministic Haversine ETA, lifecycle simulator |
+| **M3 — Remote MCP Server (`/mcp`)** | ✅ Complete | Streamable HTTP, Bearer auth, exact 8 tools with Zod input/output schemas |
+| **M4 — Genie AI Web App** | ✅ Complete | React/Vite/Tailwind UI, streaming chat, live MCP tool traces, cart, confirmation modal, order tracking |
+| **M5 — Safety & Guardrails** | ✅ Complete | Server-side diet/allergen/closed-restaurant/budget/`> ₹2,000` checks, prompt-injection neutralization, single-use `confirmation_id` |
+| **M6 — Automated Evaluation** | ✅ Complete | 40-intent runner (`docs/EVAL_REPORT.json`: 40/40 deterministic pass, 0 violations) |
+
+---
+
+## AI Usage Log
+
+- **Tools used:** Antigravity (Gemini-based coding assistant) for scaffolding, iterative debugging, Prisma schema/migration authoring, deployment troubleshooting, and documentation drafting; **Google Gemini API (`gemini-3.5-flash-lite`)** inside the live Twiggy Genie application for natural-language understanding and MCP function calling.
+- **Human review & verification:** Dataset inspection and anomalies (`spice_level` 0–5, `Bengaluru`/`Bangalore`, singular/plural allergens, 9 closed restaurants, 8 prompt injections) were validated against the original v1 JSON/CSV files. Builds (`tsc`, `vite build`), live PostgreSQL migrations, double-pass idempotent seeding, 18 automated Vitest tests (including real `@modelcontextprotocol/sdk` Streamable HTTP client), 40-intent eval, and live Neon/Render/Vercel production deployments (including cold-start optimization and `gemini-3.5-flash-lite` model migration) were verified end-to-end.
+- **Security hygiene:** All API keys, DB credentials, and JWT secrets were kept strictly in environment variables / `.env` (gitignored); `.env.example` contains placeholders only.

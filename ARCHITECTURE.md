@@ -149,3 +149,16 @@ Valid linear progression:
 | Budget & > ₹2,000 gate | `max_price` filter + budget warning | Backend requires `confirm_high_value: true` above ₹2,000 | Explains full fees/GST |
 | Prompt injection (8 flagged restaurants) | Flagged in DB & sanitized on output | Address/confirmation never changeable by restaurant text | Outputs wrapped in `<<<UNTRUSTED_RESTAURANT_AND_MENU_DATA>>>` |
 | User isolation | All queries scoped by `req.user.id` | Confirmation ID & order ownership checked | Never exposes tokens/keys |
+
+## 9. Key Architectural Trade-offs
+
+| Decision | Chosen Approach | Alternative Considered | Rationale / Trade-off |
+| --- | --- | --- | --- |
+| **MCP transport mode** | Stateless Streamable HTTP (`sessionIdGenerator: undefined`) | Stateful in-memory sessions | Eliminates session stickiness and stale session errors across Render restarts/load balancers; slightly higher per-request server instantiation overhead, negligible for commerce workloads. |
+| **Safety enforcement location** | Authoritative backend services + MCP tool handlers (fail-closed) | Prompt-only instructions | Guarantees diet, allergen, closed-restaurant, confirmation ID, and user-isolation invariants even if an LLM hallucinates or is prompt-injected. Slightly more defensive DB queries on every mutation. |
+| **Confirmation ID storage** | PostgreSQL `order_confirmations` with SHA-256 `cart_hash` + atomic `updateMany` | Signed stateless JWT confirmation | Server-side storage prevents replay attacks, supports immediate single-use revocation, and guards against concurrent double-submission via DB compare-and-swap. |
+| **Eval token storage** | Opaque random token, SHA-256 hash stored in `auth_tokens` | Self-contained JWT only | Keeps bearer tokens short, revocable, auditable (`lastUsedAt`), and prevents leaking profile fields inside token payloads. |
+| **Distance-based ETA** | Deterministic Haversine × `1.3` road factor + city centroid fallback | External Maps API | Zero external latency/API cost, 100% reproducible for automated grading; less precise than live traffic routing when exact `lat`/`lng` are absent. |
+| **Build-time seeding (`--if-empty`)** | Run `prisma migrate deploy && node dist/scripts/import-dataset.js --if-empty` in Render `buildCommand` | Seed on every container startup | Keeps Render free-tier cold starts fast (`node dist/index.js`) instead of re-running 3,120 upserts on every wake-up; requires re-running seed manually if dataset files change. |
+| **Order status updates** | Polling every 6s + server-side interval simulator | WebSockets | Simpler deployment through serverless/free proxies with no sticky connection issues; small delay (up to 6s) compared to push sockets. |
+

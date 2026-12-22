@@ -33,6 +33,23 @@ function FormattedContent({ content }: { content: string }) {
       {lines.map((line, i) => {
         const trimmed = line.trim();
         if (!trimmed) return <div key={i} className="h-1" />;
+        if (/^---+$/.test(trimmed)) {
+          return <hr key={i} className="my-2 border-stone-200" />;
+        }
+        if (trimmed.startsWith('### ')) {
+          return (
+            <h4 key={i} className="pt-1 font-display text-sm font-bold text-stone-900">
+              {renderInlineFormatting(trimmed.slice(4))}
+            </h4>
+          );
+        }
+        if (trimmed.startsWith('## ')) {
+          return (
+            <h3 key={i} className="pt-1 font-display text-base font-bold text-stone-900">
+              {renderInlineFormatting(trimmed.slice(3))}
+            </h3>
+          );
+        }
         if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
           return (
             <div key={i} className="flex gap-2 pl-1">
