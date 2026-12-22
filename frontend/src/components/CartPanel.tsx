@@ -9,15 +9,23 @@ import {
   Sparkles,
   Truck,
   Wallet,
+  Flame,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import type { CartView } from '../types';
+import type { CartView, Dish } from '../types';
 
 const FREE_DELIVERY_THRESHOLD = 499;
+
+export interface QuickPickDish extends Dish {
+  restaurantName: string;
+}
 
 interface Props {
   cart: CartView | null;
   loading: boolean;
+  quickPicks?: QuickPickDish[];
+  onQuickAdd?: (dishId: string) => void;
+  addingDishId?: string | null;
   onUpdateQty: (dishId: string, qty: number) => void;
   onClear: () => void;
   onPreviewOrder: () => void;
@@ -27,6 +35,9 @@ interface Props {
 export function CartPanel({
   cart,
   loading,
+  quickPicks = [],
+  onQuickAdd,
+  addingDishId,
   onUpdateQty,
   onClear,
   onPreviewOrder,
@@ -64,7 +75,7 @@ export function CartPanel({
             <p className="text-[11px] text-stone-500">
               {hasItems
                 ? `${cart!.item_count} item${cart!.item_count === 1 ? '' : 's'} · v${cart!.version}`
-                : 'Empty'}
+                : 'Empty · Ready to add'}
             </p>
           </div>
         </div>
@@ -82,14 +93,57 @@ export function CartPanel({
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
         {!hasItems ? (
-          <div className="flex h-full flex-col items-center justify-center text-center">
-            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-stone-100 text-stone-400">
-              <Sparkles className="h-6 w-6" />
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-dashed border-stone-200 bg-stone-50/70 p-4 text-center">
+              <div className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-brand-500 shadow-sm">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <p className="text-xs font-bold text-stone-800">Your cart is empty</p>
+              <p className="mt-1 text-[11px] text-stone-500">
+                Ask Genie or tap any safe dish below to add in one click.
+              </p>
             </div>
-            <p className="text-sm font-semibold text-stone-700">Your cart is empty</p>
-            <p className="mt-1 max-w-[215px] text-xs text-stone-500">
-              Ask Genie for a meal or browse menus to add diet- and allergen-checked dishes.
-            </p>
+
+            {quickPicks.length > 0 && onQuickAdd && (
+              <div className="space-y-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                  Quick Add · Safe for You
+                </p>
+                {quickPicks.slice(0, 4).map((d) => (
+                  <div
+                    key={d.id}
+                    className="flex items-center justify-between gap-2 rounded-2xl border border-stone-200/80 bg-white p-2.5 shadow-soft transition hover:border-brand-300"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-stone-900">{d.name}</p>
+                      <p className="truncate text-[10px] text-stone-500">{d.restaurantName}</p>
+                      <div className="mt-1 flex items-center gap-1.5 text-[10px] font-semibold text-stone-700">
+                        <span className="tabular-nums">₹{d.price}</span>
+                        <span className="text-stone-300">·</span>
+                        <span className="flex items-center gap-0.5 text-amber-600">
+                          <Flame className="h-2.5 w-2.5 fill-current" />
+                          {d.spice_level}
+                        </span>
+                        {d.eta_minutes !== undefined && (
+                          <>
+                            <span className="text-stone-300">·</span>
+                            <span className="text-emerald-700">{d.eta_minutes}m</span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => onQuickAdd(d.id)}
+                      disabled={addingDishId === d.id}
+                      className="flex h-8 shrink-0 items-center gap-1 rounded-xl bg-brand-50 px-2.5 text-[11px] font-bold text-brand-700 transition hover:bg-brand-500 hover:text-white active:scale-95 disabled:opacity-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      {addingDishId === d.id ? '…' : 'Add'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-3.5">
@@ -110,7 +164,7 @@ export function CartPanel({
               </div>
             )}
 
-            {/* Interactive free-delivery progress bar */}
+            {/* Free-delivery progress bar */}
             <div className="rounded-2xl border border-stone-100 bg-brand-50/50 p-3">
               <div className="flex items-center justify-between text-[11px] font-semibold">
                 <span className="flex items-center gap-1.5 text-stone-700">

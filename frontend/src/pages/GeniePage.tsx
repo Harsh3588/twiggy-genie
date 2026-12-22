@@ -10,8 +10,13 @@ import {
   AlertCircle,
   ShieldCheck,
   Server,
+  Clock,
+  Flame,
+  Star,
+  Plus,
+  Zap,
 } from 'lucide-react';
-import { CartPanel } from '../components/CartPanel';
+import { CartPanel, type QuickPickDish } from '../components/CartPanel';
 import { ConfirmationModal } from '../components/ConfirmationModal';
 import { McpInspectorModal } from '../components/McpInspectorModal';
 import { MessageBubble } from '../components/MessageBubble';
@@ -21,12 +26,29 @@ import { useToast } from '../contexts/ToastContext';
 import { api } from '../lib/api';
 import type { CartView, ChatMessage, OrderPreview, ToolTrace } from '../types';
 
+const CRAVING_CHIPS = [
+  { id: 'all', label: '🔥 Top Rated', params: {} },
+  { id: 'spicy', label: '🌶 Spicy', params: { min_spice_level: 3 } },
+  { id: 'fast', label: '⚡ Under 30m', params: { max_eta_minutes: 30 } },
+  { id: 'budget', label: '💰 Under ₹250', params: { max_price: 250 } },
+  { id: 'healthy', label: '🥗 Healthy', params: { cuisine: 'Healthy' } },
+  { id: 'dessert', label: '🍰 Desserts', params: { cuisine: 'Desserts' } },
+  { id: 'biryani', label: '🍚 Biryani', params: { query: 'biryani' } },
+];
+
 const SUGGESTIONS = [
   'I want something spicy under ₹300 that arrives within 30 minutes',
   'Suggest a light healthy dinner matching my diet profile',
   'Show me top-rated desserts under ₹200',
   'What is in my cart right now?',
 ];
+
+function getGreeting(): string {
+  const hr = new Date().getHours();
+  if (hr < 12) return 'Good morning';
+  if (hr < 17) return 'Good afternoon';
+  return 'Good evening';
+}
 
 interface Props {
   conversationId?: string;
@@ -61,7 +83,12 @@ export function GeniePage({
   const [aiConfigured, setAiConfigured] = useState<boolean>(true);
   const [mcpOpen, setMcpOpen] = useState(false);
 
+  const [activeCraving, setActiveCraving] = useState('all');
+  const [livePicks, setLivePicks] = useState<QuickPickDish[]>([]);
+  const [picksLoading, setPicksLoading] = useState(true);
+
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const totalToolCalls = useMemo(
     () => messages.reduce((sum, m) => sum + (m.toolTraces?.length ?? 0), 0),
@@ -85,9 +112,52 @@ export function GeniePage({
     ];
   }, [cart]);
 
+  const loadLivePicks = async (cravingId = activeCraving) => {
+    setPicksLoading(true);
+    const chip = CRAVING_CHIPS.find((c) => c.id === cravingId) ?? CRAVING_CHIPS[0];
+    try {
+      const res = await api.searchRestaurants({
+        ...chip.params,
+        limit: 8,
+      });
+      const collected: QuickPickDish[] = [];
+      for (const r of res.restaurants) {
+        for (const d of r.matching_dishes ?? []) {
+          if (collected.length < 8) {
+            collected.push({ ...d, restaurantName: r.name });
+          }
+        }
+      }
+      setLivePicks(collected);
+    } catch {
+      setLivePicks([]);
+    } finally {
+      setPicksLoading(false);
+    }
+  };
+
   useEffect(() => {
     void api.genieStatus().then((s) => setAiConfigured(s.configured)).catch(() => {});
     void loadCart();
+    void loadLivePicks('all');
+  }, [user?.profile.city, user?.profile.diet, user?.profile.allergens.join(',')]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMcpOpen(false);
+        setPreview(null);
+      } else if (
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   useEffect(() => {
@@ -341,12 +411,12 @@ export function GeniePage({
           <div className="flex items-center gap-2">
             <button
               onClick={() => setMcpOpen(true)}
-              className="hidden items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:border-brand-300 hover:bg-brand-50/60 sm:flex"
+              className="hidden items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-900 transition hover:border-emerald-300 hover:bg-emerald-100/70 sm:flex"
               title="Inspect the 8 connected MCP tools"
             >
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <Server className="h-3.5 w-3.5 text-stone-500" />
-              <span>8 MCP Tools</span>
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" />
+              <Server className="h-3.5 w-3.5 text-emerald-700" />
+              <span>8 MCP Tools Live</span>
               {totalToolCalls > 0 && (
                 <span className="rounded-full bg-brand-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                   {totalToolCalls}
@@ -396,35 +466,161 @@ export function GeniePage({
           </div>
         ) : (
           <>
-            <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-              <div className="mx-auto max-w-3xl space-y-5">
+            <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+              <div className="mx-auto max-w-4xl space-y-5">
                 {messages.length === 0 ? (
-                  <div className="fade-up py-10 text-center">
-                    <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-brand-500 to-amber-500 text-white shadow-card">
-                      <Sparkles className="h-8 w-8" />
-                    </div>
-                    <h2 className="font-display text-2xl font-extrabold text-stone-900">
-                      Hi {user?.profile.name.split(' ')[0] ?? 'there'}, what are you craving?
-                    </h2>
-                    <p className="mx-auto mt-2 max-w-md text-sm text-stone-500">
-                      I check your <strong className="capitalize">{user?.profile.diet}</strong> profile
-                      {user?.profile.allergens.length
-                        ? `, exclude ${user.profile.allergens.join(', ')}`
-                        : ''}
-                      , calculate real delivery ETAs in <strong>{user?.profile.city}</strong>, and
-                      always ask before placing an order.
-                    </p>
-
-                    <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
-                      {SUGGESTIONS.map((s) => (
+                  <div className="fade-up space-y-5">
+                    {/* Hero welcome card */}
+                    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-500 to-amber-500 p-6 text-white shadow-card">
+                      <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
+                        <div className="max-w-lg">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-semibold backdrop-blur">
+                            <Zap className="h-3 w-3" />
+                            Live in {user?.profile.city} · {user?.profile.diet} mode
+                            {user?.profile.allergens.length
+                              ? ` · No ${user.profile.allergens.join(', ')}`
+                              : ''}
+                          </span>
+                          <h2 className="mt-3 font-display text-2xl font-extrabold sm:text-3xl">
+                            {getGreeting()}, {user?.profile.name.split(' ')[0] ?? 'foodie'}!
+                          </h2>
+                          <p className="mt-1.5 text-sm text-white/90">
+                            Pick a craving below to filter live dishes instantly, tap{' '}
+                            <strong>+ Add</strong>, or ask Genie anything in plain English.
+                          </p>
+                        </div>
                         <button
-                          key={s}
-                          onClick={() => void handleSend(s)}
-                          className="rounded-2xl border border-stone-200/80 bg-white px-4 py-3 text-left text-xs font-medium text-stone-700 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:bg-brand-50/40 hover:shadow-card"
+                          onClick={() => setTab('browse')}
+                          className="shrink-0 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-brand-600 shadow-sm transition hover:bg-brand-50 active:scale-95"
                         >
-                          {s}
+                          Explore Full Menus →
                         </button>
-                      ))}
+                      </div>
+                    </div>
+
+                    {/* Interactive craving filter chips */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <h3 className="font-display text-sm font-bold text-stone-900">
+                          What are you craving right now?
+                        </h3>
+                        <span className="text-[11px] text-stone-400">Live from PostgreSQL</span>
+                      </div>
+                      <div className="flex gap-2 overflow-x-auto pb-1">
+                        {CRAVING_CHIPS.map((chip) => {
+                          const active = activeCraving === chip.id;
+                          return (
+                            <button
+                              key={chip.id}
+                              onClick={() => {
+                                setActiveCraving(chip.id);
+                                void loadLivePicks(chip.id);
+                              }}
+                              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                                active
+                                  ? 'border-stone-900 bg-stone-900 text-white shadow-sm'
+                                  : 'border-stone-200 bg-white text-stone-700 hover:border-brand-300 hover:bg-brand-50'
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Live interactive dish cards */}
+                      {picksLoading ? (
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          {[1, 2, 3, 4].map((n) => (
+                            <div
+                              key={n}
+                              className="h-36 animate-pulse rounded-2xl border border-stone-200 bg-white"
+                            />
+                          ))}
+                        </div>
+                      ) : livePicks.length === 0 ? (
+                        <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-xs text-stone-500">
+                          No dishes matched this craving for your safety profile — try another chip!
+                        </div>
+                      ) : (
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          {livePicks.map((d) => (
+                            <div
+                              key={d.id}
+                              className="group flex flex-col justify-between rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-card"
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-1">
+                                  <span
+                                    className={`h-2 w-2 rounded-full ${
+                                      d.veg_type === 'veg'
+                                        ? 'bg-emerald-600'
+                                        : d.veg_type === 'egg'
+                                          ? 'bg-amber-500'
+                                          : 'bg-rose-600'
+                                    }`}
+                                  />
+                                  <span className="flex items-center gap-0.5 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                                    <Star className="h-2.5 w-2.5 fill-current" />
+                                    {d.rating}
+                                  </span>
+                                </div>
+                                <p className="mt-2 line-clamp-1 text-xs font-bold text-stone-900 group-hover:text-brand-600">
+                                  {d.name}
+                                </p>
+                                <p className="line-clamp-1 text-[10px] text-stone-500">
+                                  {d.restaurantName}
+                                </p>
+                                <div className="mt-2 flex items-center gap-2 text-[10px] text-stone-500">
+                                  <span className="flex items-center gap-0.5 font-semibold text-brand-600">
+                                    <Flame className="h-3 w-3 fill-current" />
+                                    {d.spice_level}/5
+                                  </span>
+                                  {d.eta_minutes !== undefined && (
+                                    <span className="flex items-center gap-0.5 font-semibold text-emerald-700">
+                                      <Clock className="h-3 w-3" />
+                                      {d.eta_minutes}m
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-2.5">
+                                <span className="text-sm font-extrabold tabular-nums text-stone-900">
+                                  ₹{d.price}
+                                </span>
+                                <button
+                                  onClick={() => void handleAddToCart(d.id)}
+                                  disabled={addingDishId === d.id}
+                                  className="flex items-center gap-1 rounded-lg bg-brand-500 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-brand-600 active:scale-95 disabled:opacity-50"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                  {addingDishId === d.id ? '…' : 'Add'}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Prompt starter cards */}
+                    <div className="space-y-2">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+                        Or Ask Genie Directly
+                      </p>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        {SUGGESTIONS.map((s) => (
+                          <button
+                            key={s}
+                            onClick={() => void handleSend(s)}
+                            className="flex items-center justify-between gap-2 rounded-2xl border border-stone-200/80 bg-white px-4 py-3 text-left text-xs font-medium text-stone-700 shadow-soft transition hover:border-brand-300 hover:bg-brand-50/40"
+                          >
+                            <span>{s}</span>
+                            <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-400" />
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ) : (
@@ -443,7 +639,7 @@ export function GeniePage({
                           <button
                             key={pill}
                             onClick={() => void handleSend(pill)}
-                            className="rounded-full border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-stone-600 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                            className="rounded-full border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-stone-600 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 active:scale-95"
                           >
                             {pill}
                           </button>
@@ -462,13 +658,14 @@ export function GeniePage({
                   e.preventDefault();
                   void handleSend();
                 }}
-                className="mx-auto flex max-w-3xl items-center gap-2 rounded-2xl border border-stone-200 bg-stone-50 p-1.5 pl-4 focus-within:border-brand-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-100"
+                className="mx-auto flex max-w-4xl items-center gap-2 rounded-2xl border border-stone-200 bg-stone-50 p-1.5 pl-4 focus-within:border-brand-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-100"
               >
                 <input
+                  ref={inputRef}
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
                   disabled={streaming}
-                  placeholder="Ask Genie for spicy veg under ₹300, modify cart, or track an order…"
+                  placeholder="Press / to ask Genie for spicy veg under ₹300, modify cart, or track an order…"
                   className="flex-1 bg-transparent text-sm text-stone-900 placeholder:text-stone-400 outline-none"
                 />
                 <button
@@ -494,6 +691,9 @@ export function GeniePage({
         <CartPanel
           cart={cart}
           loading={cartLoading}
+          quickPicks={livePicks}
+          onQuickAdd={(id) => void handleAddToCart(id)}
+          addingDishId={addingDishId}
           onUpdateQty={handleUpdateQty}
           onClear={handleClearCart}
           onPreviewOrder={handlePreviewOrder}
@@ -514,6 +714,9 @@ export function GeniePage({
             <CartPanel
               cart={cart}
               loading={cartLoading}
+              quickPicks={livePicks}
+              onQuickAdd={(id) => void handleAddToCart(id)}
+              addingDishId={addingDishId}
               onUpdateQty={handleUpdateQty}
               onClear={handleClearCart}
               onPreviewOrder={handlePreviewOrder}
