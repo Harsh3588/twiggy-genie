@@ -21,7 +21,7 @@ export function createApp() {
   app.set('trust proxy', 1);
 
   const allowedOrigins = env.CORS_ORIGIN.split(',')
-    .map((o) => o.trim())
+    .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   app.use(
@@ -34,9 +34,10 @@ export function createApp() {
     cors({
       origin: (origin, cb) => {
         if (!origin) return cb(null, true);
+        const normalizedOrigin = origin.trim().replace(/\/+$/, '');
         if (
           allowedOrigins.includes('*') ||
-          allowedOrigins.includes(origin) ||
+          allowedOrigins.includes(normalizedOrigin) ||
           env.NODE_ENV === 'development'
         ) {
           return cb(null, true);

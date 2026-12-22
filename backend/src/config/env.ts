@@ -23,7 +23,7 @@ const envSchema = z.object({
   ORDER_SIMULATOR_STEP_MS: z.coerce.number().int().positive().default(15000),
   AI_PROVIDER: z.enum(['gemini']).default('gemini'),
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
 });
 
 const parsed = envSchema.safeParse(process.env);

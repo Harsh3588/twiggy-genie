@@ -81,7 +81,7 @@ PORT=4000
 CORS_ORIGIN="http://localhost:5173"
 JWT_SECRET="replace-with-a-strong-random-secret-32-plus-chars"
 GEMINI_API_KEY="your-gemini-api-key"
-GEMINI_MODEL="gemini-2.5-flash"
+GEMINI_MODEL="gemini-3.5-flash-lite"
 ```
 
 ### 2. Install Dependencies & Generate Prisma Client

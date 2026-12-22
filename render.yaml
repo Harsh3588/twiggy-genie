@@ -19,7 +19,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: EVAL_TOKEN_TTL_HOURS
         value: 24
       - key: CONFIRMATION_TTL_MINUTES
