@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Send,
@@ -9,12 +9,15 @@ import {
   X,
   AlertCircle,
   ShieldCheck,
+  Server,
 } from 'lucide-react';
 import { CartPanel } from '../components/CartPanel';
 import { ConfirmationModal } from '../components/ConfirmationModal';
+import { McpInspectorModal } from '../components/McpInspectorModal';
 import { MessageBubble } from '../components/MessageBubble';
 import { RestaurantBrowser } from '../components/RestaurantBrowser';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
 import { api } from '../lib/api';
 import type { CartView, ChatMessage, OrderPreview, ToolTrace } from '../types';
 
@@ -39,6 +42,7 @@ export function GeniePage({
   onOpenMobileSidebar,
 }: Props) {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [tab, setTab] = useState<'chat' | 'browse'>('chat');
@@ -55,8 +59,31 @@ export function GeniePage({
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [aiConfigured, setAiConfigured] = useState<boolean>(true);
+  const [mcpOpen, setMcpOpen] = useState(false);
 
   const endRef = useRef<HTMLDivElement>(null);
+
+  const totalToolCalls = useMemo(
+    () => messages.reduce((sum, m) => sum + (m.toolTraces?.length ?? 0), 0),
+    [messages]
+  );
+
+  const followUpPills = useMemo(() => {
+    if (cart && cart.items.length > 0) {
+      return [
+        'Preview my order',
+        'Make it two',
+        'Show something milder',
+        'What is my total with ETA?',
+      ];
+    }
+    return [
+      'Add the top-rated option to my cart',
+      'Show cheaper options under ₹200',
+      'Filter for fastest delivery',
+      'Something Jain-friendly?',
+    ];
+  }, [cart]);
 
   useEffect(() => {
     void api.genieStatus().then((s) => setAiConfigured(s.configured)).catch(() => {});
@@ -140,9 +167,11 @@ export function GeniePage({
         onPreviewReady: (nextPreview) => {
           setPreview(nextPreview);
           setConfirmError(null);
+          showToast('Order preview ready — please confirm!', 'info');
         },
         onOrderPlaced: (order) => {
           setPreview(null);
+          showToast(`Order ${order.order_id} placed!`, 'success');
           navigate(`/orders?highlight=${encodeURIComponent(order.order_id)}`);
         },
         onDone: (meta) => {
@@ -164,6 +193,7 @@ export function GeniePage({
         },
         onError: (err) => {
           setBannerError(err.message);
+          showToast(err.message, 'error');
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -187,6 +217,8 @@ export function GeniePage({
     try {
       const updated = await api.addToCart(dishId, 1, false);
       setCart(updated);
+      const item = updated.items.find((i) => i.dish_id === dishId);
+      showToast(`Added ${item?.name ?? dishId} to cart`, 'success');
     } catch (err: any) {
       if (err?.code === 'DIFFERENT_RESTAURANT') {
         const confirmReplace = window.confirm(
@@ -195,9 +227,12 @@ export function GeniePage({
         if (confirmReplace) {
           const updated = await api.addToCart(dishId, 1, true);
           setCart(updated);
+          showToast('Cart replaced with new restaurant item', 'info');
         }
       } else {
-        setBannerError(err instanceof Error ? err.message : 'Could not add item to cart');
+        const msg = err instanceof Error ? err.message : 'Could not add item to cart';
+        setBannerError(msg);
+        showToast(msg, 'error');
       }
     } finally {
       setAddingDishId(null);
@@ -208,9 +243,13 @@ export function GeniePage({
     setCartLoading(true);
     setBannerError(null);
     try {
-      setCart(await api.updateCartItem(dishId, qty));
+      const updated = await api.updateCartItem(dishId, qty);
+      setCart(updated);
+      if (qty === 0) showToast('Item removed from cart', 'info');
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : 'Could not update cart');
+      const msg = err instanceof Error ? err.message : 'Could not update cart';
+      setBannerError(msg);
+      showToast(msg, 'error');
     } finally {
       setCartLoading(false);
     }
@@ -220,6 +259,7 @@ export function GeniePage({
     setCartLoading(true);
     try {
       setCart(await api.clearCart());
+      showToast('Cart cleared', 'info');
     } finally {
       setCartLoading(false);
     }
@@ -234,7 +274,9 @@ export function GeniePage({
       setPreview(p);
       setMobileCartOpen(false);
     } catch (err) {
-      setBannerError(err instanceof Error ? err.message : 'Unable to preview order');
+      const msg = err instanceof Error ? err.message : 'Unable to preview order';
+      setBannerError(msg);
+      showToast(msg, 'error');
     } finally {
       setPreviewLoading(false);
     }
@@ -248,6 +290,7 @@ export function GeniePage({
       const order = await api.placeOrder(preview.confirmation_id, confirmHighValue);
       setPreview(null);
       await loadCart();
+      showToast(`Order ${order.order_id} placed successfully!`, 'success');
       navigate(`/orders?highlight=${encodeURIComponent(order.order_id)}`);
     } catch (err) {
       setConfirmError(err instanceof Error ? err.message : 'Could not place order');
@@ -260,7 +303,7 @@ export function GeniePage({
     <div className="flex h-full min-w-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top bar */}
-        <header className="flex items-center justify-between border-b border-stone-200/80 bg-white px-4 py-3 sm:px-6">
+        <header className="flex items-center justify-between gap-2 border-b border-stone-200/80 bg-white px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <button
               onClick={onOpenMobileSidebar}
@@ -295,13 +338,30 @@ export function GeniePage({
             </div>
           </div>
 
-          <button
-            onClick={() => setMobileCartOpen(true)}
-            className="flex items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 lg:hidden"
-          >
-            <ShoppingBag className="h-4 w-4" />
-            <span>{cart?.item_count ?? 0}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setMcpOpen(true)}
+              className="hidden items-center gap-1.5 rounded-xl border border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:border-brand-300 hover:bg-brand-50/60 sm:flex"
+              title="Inspect the 8 connected MCP tools"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              <Server className="h-3.5 w-3.5 text-stone-500" />
+              <span>8 MCP Tools</span>
+              {totalToolCalls > 0 && (
+                <span className="rounded-full bg-brand-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  {totalToolCalls}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => setMobileCartOpen(true)}
+              className="flex items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 lg:hidden"
+            >
+              <ShoppingBag className="h-4 w-4" />
+              <span>{cart?.item_count ?? 0}</span>
+            </button>
+          </div>
         </header>
 
         {!aiConfigured && tab === 'chat' && (
@@ -315,8 +375,8 @@ export function GeniePage({
 
         {bannerError && (
           <div className="flex items-center justify-between gap-2 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs text-rose-800 sm:px-6">
-            <span>{bannerError}</span>
-            <button onClick={() => setBannerError(null)}>
+            <span className="truncate">{bannerError}</span>
+            <button onClick={() => setBannerError(null)} aria-label="Dismiss error">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -325,7 +385,13 @@ export function GeniePage({
         {tab === 'browse' ? (
           <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             <div className="mx-auto max-w-4xl">
-              <RestaurantBrowser onAddToCart={handleAddToCart} addingDishId={addingDishId} />
+              <RestaurantBrowser
+                cart={cart}
+                onAddToCart={handleAddToCart}
+                onUpdateCartQty={handleUpdateQty}
+                onAskGenie={(prompt) => void handleSend(prompt)}
+                addingDishId={addingDishId}
+              />
             </div>
           </div>
         ) : (
@@ -333,7 +399,7 @@ export function GeniePage({
             <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
               <div className="mx-auto max-w-3xl space-y-5">
                 {messages.length === 0 ? (
-                  <div className="py-10 text-center">
+                  <div className="fade-up py-10 text-center">
                     <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-brand-500 to-amber-500 text-white shadow-card">
                       <Sparkles className="h-8 w-8" />
                     </div>
@@ -341,7 +407,7 @@ export function GeniePage({
                       Hi {user?.profile.name.split(' ')[0] ?? 'there'}, what are you craving?
                     </h2>
                     <p className="mx-auto mt-2 max-w-md text-sm text-stone-500">
-                      I check your <strong>{user?.profile.diet}</strong> profile
+                      I check your <strong className="capitalize">{user?.profile.diet}</strong> profile
                       {user?.profile.allergens.length
                         ? `, exclude ${user.profile.allergens.join(', ')}`
                         : ''}
@@ -354,7 +420,7 @@ export function GeniePage({
                         <button
                           key={s}
                           onClick={() => void handleSend(s)}
-                          className="rounded-2xl border border-stone-200/80 bg-white px-4 py-3 text-left text-xs font-medium text-stone-700 shadow-soft transition hover:border-brand-300 hover:bg-brand-50/40"
+                          className="rounded-2xl border border-stone-200/80 bg-white px-4 py-3 text-left text-xs font-medium text-stone-700 shadow-soft transition hover:-translate-y-0.5 hover:border-brand-300 hover:bg-brand-50/40 hover:shadow-card"
                         >
                           {s}
                         </button>
@@ -362,13 +428,29 @@ export function GeniePage({
                     </div>
                   </div>
                 ) : (
-                  messages.map((m, idx) => (
-                    <MessageBubble
-                      key={m.id}
-                      message={m}
-                      isStreaming={streaming && idx === messages.length - 1 && m.role === 'assistant'}
-                    />
-                  ))
+                  <>
+                    {messages.map((m, idx) => (
+                      <MessageBubble
+                        key={m.id}
+                        message={m}
+                        isStreaming={streaming && idx === messages.length - 1 && m.role === 'assistant'}
+                      />
+                    ))}
+
+                    {!streaming && messages[messages.length - 1]?.role === 'assistant' && (
+                      <div className="fade-up flex flex-wrap gap-1.5 pl-10">
+                        {followUpPills.map((pill) => (
+                          <button
+                            key={pill}
+                            onClick={() => void handleSend(pill)}
+                            className="rounded-full border border-stone-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-stone-600 shadow-sm transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                          >
+                            {pill}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
                 <div ref={endRef} />
               </div>
@@ -392,7 +474,7 @@ export function GeniePage({
                 <button
                   type="submit"
                   disabled={streaming || !input.trim()}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-40"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-500 text-white shadow-sm transition hover:bg-brand-600 active:scale-95 disabled:opacity-40"
                   aria-label="Send message"
                 >
                   <Send className="h-4 w-4" />
@@ -400,7 +482,7 @@ export function GeniePage({
               </form>
               <p className="mt-1.5 flex items-center justify-center gap-1 text-[10px] text-stone-400">
                 <ShieldCheck className="h-3 w-3 text-emerald-600" />
-                Powered by the same 8 MCP tools at <code className="font-mono">/mcp</code> · Always confirms before ordering
+                Powered by the exact 8 MCP tools at <code className="font-mono">/mcp</code> · Always confirms before ordering
               </p>
             </div>
           </>
@@ -448,6 +530,13 @@ export function GeniePage({
           error={confirmError}
           onConfirm={handleConfirmPlaceOrder}
           onClose={() => setPreview(null)}
+        />
+      )}
+
+      {mcpOpen && (
+        <McpInspectorModal
+          toolCallCount={totalToolCalls}
+          onClose={() => setMcpOpen(false)}
         />
       )}
     </div>

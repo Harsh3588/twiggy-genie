@@ -6,7 +6,18 @@ import { createEvalToken } from '../services/auth.service';
 export const evalRouter = Router();
 
 const evalTokenSchema = z.object({
-  diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']),
+  diet: z.preprocess(
+    (val) => {
+      if (typeof val !== 'string') return val;
+      const k = val.trim().toLowerCase().replace(/[\s_-]+/g, '');
+      if (k === 'vegetarian' || k === 'veg') return 'veg';
+      if (k === 'jain') return 'jain';
+      if (k === 'egg' || k === 'eggetarian' || k === 'eggitarian') return 'eggetarian';
+      if (k === 'nonveg' || k === 'nonvegetarian') return 'nonveg';
+      return val;
+    },
+    z.enum(['veg', 'jain', 'eggetarian', 'nonveg'])
+  ),
   allergens: z.array(z.string().max(40)).max(20).optional().default([]),
   city: z.string().min(1).max(80),
   budget: z.number().int().positive().max(100000).nullable().optional(),

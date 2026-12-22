@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Package,
   RefreshCw,
@@ -8,7 +8,11 @@ import {
   XCircle,
   CheckCircle2,
   Menu,
+  ChevronDown,
+  ChevronUp,
+  RotateCcw,
 } from 'lucide-react';
+import { useToast } from '../contexts/ToastContext';
 import { api } from '../lib/api';
 import type { Order, OrderStatus } from '../types';
 
@@ -29,13 +33,20 @@ const STATUS_BADGE: Record<OrderStatus, string> = {
   CANCELLED: 'bg-rose-50 text-rose-700 border-rose-200',
 };
 
+type FilterKey = 'all' | 'active' | 'delivered' | 'cancelled';
+
 export function OrdersPage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => void }) {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { showToast } = useToast();
   const highlightId = searchParams.get('highlight');
   const [orders, setOrders] = useState<Order[]>([]);
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [expandedId, setExpandedId] = useState<string | null>(highlightId);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [reorderingId, setReorderingId] = useState<string | null>(null);
 
   const loadOrders = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -56,16 +67,55 @@ export function OrdersPage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =>
     return () => clearInterval(timer);
   }, []);
 
+  const stats = useMemo(() => {
+    const active = orders.filter(
+      (o) => o.status !== 'DELIVERED' && o.status !== 'CANCELLED'
+    ).length;
+    const spent = orders
+      .filter((o) => o.status !== 'CANCELLED')
+      .reduce((sum, o) => sum + o.total_amount, 0);
+    return { total: orders.length, active, spent };
+  }, [orders]);
+
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o) => {
+      if (filter === 'active') return o.status !== 'DELIVERED' && o.status !== 'CANCELLED';
+      if (filter === 'delivered') return o.status === 'DELIVERED';
+      if (filter === 'cancelled') return o.status === 'CANCELLED';
+      return true;
+    });
+  }, [orders, filter]);
+
   const handleCancel = async (orderId: string) => {
     if (!window.confirm(`Cancel order ${orderId}?`)) return;
     setCancellingId(orderId);
     try {
       await api.cancelOrder(orderId, 'Cancelled from order tracking screen');
+      showToast(`Order ${orderId} cancelled`, 'info');
       await loadOrders(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to cancel order');
+      const msg = err instanceof Error ? err.message : 'Unable to cancel order';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setCancellingId(null);
+    }
+  };
+
+  const handleReorder = async (order: Order) => {
+    setReorderingId(order.order_id);
+    try {
+      for (let i = 0; i < order.items.length; i++) {
+        const item = order.items[i];
+        await api.addToCart(item.dish_id, item.quantity, i === 0);
+      }
+      showToast(`Re-added ${order.items.length} item(s) to cart`, 'success');
+      navigate('/');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not re-add items';
+      showToast(msg, 'error');
+    } finally {
+      setReorderingId(null);
     }
   };
 
@@ -94,6 +144,49 @@ export function OrdersPage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =>
       </header>
 
       <div className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
+        {/* Live stats strip */}
+        {orders.length > 0 && (
+          <div className="grid grid-cols-3 gap-3">
+            <div className="rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-soft">
+              <p className="text-[11px] font-medium text-stone-500">Total Orders</p>
+              <p className="mt-0.5 font-display text-xl font-extrabold tabular-nums text-stone-900">
+                {stats.total}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-soft">
+              <p className="text-[11px] font-medium text-stone-500">Active Now</p>
+              <p className="mt-0.5 font-display text-xl font-extrabold tabular-nums text-brand-600">
+                {stats.active}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-soft">
+              <p className="text-[11px] font-medium text-stone-500">Total Spent</p>
+              <p className="mt-0.5 font-display text-xl font-extrabold tabular-nums text-emerald-700">
+                ₹{stats.spent}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Filter tabs */}
+        {orders.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {(['all', 'active', 'delivered', 'cancelled'] as FilterKey[]).map((key) => (
+              <button
+                key={key}
+                onClick={() => setFilter(key)}
+                className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
+                  filter === key
+                    ? 'border-stone-900 bg-stone-900 text-white'
+                    : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                }`}
+              >
+                {key}
+              </button>
+            ))}
+          </div>
+        )}
+
         {error && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-700">
             {error}
@@ -102,22 +195,25 @@ export function OrdersPage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =>
 
         {loading ? (
           <p className="py-12 text-center text-sm text-stone-500">Loading your orders…</p>
-        ) : orders.length === 0 ? (
+        ) : filteredOrders.length === 0 ? (
           <div className="rounded-3xl border border-stone-200/80 bg-white py-16 text-center shadow-soft">
             <Package className="mx-auto mb-3 h-10 w-10 text-stone-300" />
-            <p className="text-sm font-semibold text-stone-700">No orders yet</p>
+            <p className="text-sm font-semibold text-stone-700">
+              {orders.length === 0 ? 'No orders yet' : `No ${filter} orders`}
+            </p>
             <p className="mt-1 text-xs text-stone-500">
               Ask Genie to build your meal and confirm when you are ready.
             </p>
           </div>
         ) : (
-          orders.map((order) => {
+          filteredOrders.map((order) => {
             const currentIdx = FLOW.indexOf(order.status);
             const isHighlighted = order.order_id === highlightId;
+            const expanded = expandedId === order.order_id;
             return (
               <div
                 key={order.order_id}
-                className={`rounded-3xl border bg-white p-5 shadow-soft ${
+                className={`fade-up rounded-3xl border bg-white p-5 shadow-soft ${
                   isHighlighted ? 'border-brand-400 ring-2 ring-brand-100' : 'border-stone-200/80'
                 }`}
               >
@@ -154,11 +250,16 @@ export function OrdersPage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =>
                   <div className="mt-5 grid grid-cols-5 gap-1.5">
                     {FLOW.map((step, i) => {
                       const done = currentIdx >= i;
+                      const current = currentIdx === i && order.status !== 'DELIVERED';
                       return (
                         <div key={step} className="space-y-1.5">
                           <div
-                            className={`h-1.5 rounded-full transition-all ${
-                              done ? 'bg-brand-500' : 'bg-stone-200'
+                            className={`h-1.5 rounded-full transition-all duration-500 ${
+                              done
+                                ? current
+                                  ? 'animate-pulse bg-brand-500'
+                                  : 'bg-brand-500'
+                                : 'bg-stone-200'
                             }`}
                           />
                           <p
@@ -192,30 +293,62 @@ export function OrdersPage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =>
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-stone-500">
+                  <button
+                    onClick={() => setExpandedId(expanded ? null : order.order_id)}
+                    className="flex items-center gap-1 text-[11px] font-semibold text-stone-600 hover:text-brand-600"
+                  >
                     {order.status === 'DELIVERED' ? (
-                      <span className="flex items-center gap-1 font-medium text-emerald-700">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Delivered
-                      </span>
-                    ) : (
-                      <span>
-                        Latest: {order.status_history[order.status_history.length - 1]?.note}
-                      </span>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    ) : null}
+                    <span>
+                      {expanded ? 'Hide timeline' : `View timeline (${order.status_history.length})`}
+                    </span>
+                    {expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => void handleReorder(order)}
+                      disabled={reorderingId === order.order_id}
+                      className="flex items-center gap-1 rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700 disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      {reorderingId === order.order_id ? 'Adding…' : 'Order again'}
+                    </button>
+
+                    {order.can_cancel && (
+                      <button
+                        onClick={() => void handleCancel(order.order_id)}
+                        disabled={cancellingId === order.order_id}
+                        className="flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
+                      >
+                        <XCircle className="h-3.5 w-3.5" />
+                        {cancellingId === order.order_id ? 'Cancelling…' : 'Cancel Order'}
+                      </button>
                     )}
                   </div>
-
-                  {order.can_cancel && (
-                    <button
-                      onClick={() => void handleCancel(order.order_id)}
-                      disabled={cancellingId === order.order_id}
-                      className="flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
-                    >
-                      <XCircle className="h-3.5 w-3.5" />
-                      {cancellingId === order.order_id ? 'Cancelling…' : 'Cancel Order'}
-                    </button>
-                  )}
                 </div>
+
+                {expanded && (
+                  <div className="mt-3 space-y-2 border-t border-stone-100 pt-3">
+                    {order.status_history.map((h, i) => (
+                      <div key={i} className="flex items-start justify-between gap-2 text-xs">
+                        <div className="flex items-start gap-2">
+                          <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
+                          <div>
+                            <p className="font-semibold text-stone-800">
+                              {h.status.replace(/_/g, ' ')}
+                            </p>
+                            <p className="text-[11px] text-stone-500">{h.note}</p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-mono text-[10px] text-stone-400">
+                          {new Date(h.timestamp).toLocaleTimeString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })

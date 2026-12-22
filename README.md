@@ -304,11 +304,12 @@ Deploy the repo to Vercel using `vercel.json` and set `VITE_API_BASE_URL` to you
 ## Live Deployment & Test Access
 
 - **GitHub Repository:** https://github.com/Harsh3588/twiggy-genie
+- **Live Web App (Vercel):** https://twiggy-genie-alpha-silk.vercel.app
 - **Backend API (Render):** https://twiggy-genie-backend-u0r7.onrender.com
 - **Health Check:** https://twiggy-genie-backend-u0r7.onrender.com/health
 - **Remote MCP Endpoint:** `https://twiggy-genie-backend-u0r7.onrender.com/mcp`
 - **Test Logins / Zero-Registration Access:**
-  - **Web App:** Open the deployed Vercel app and click **Create an account** (any email/password, choose city/diet/allergens/budget). No pre-seeded shared password is committed.
+  - **Web App:** Open https://twiggy-genie-alpha-silk.vercel.app and click **Create an account** (any email/password, choose city/diet/allergens/budget). No pre-seeded shared password is committed.
   - **MCP / API Evaluators:** Generate an isolated user and Bearer token anytime via:
     ```bash
     curl -X POST https://twiggy-genie-backend-u0r7.onrender.com/api/eval/token \

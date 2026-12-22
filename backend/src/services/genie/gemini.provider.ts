@@ -14,9 +14,9 @@ import type {
 } from './ai.provider';
 import { buildGeminiFunctionDeclarations } from './tool-declarations';
 
-// Approximate Gemini 2.5 Flash pricing (USD per 1M tokens) for M6 evaluation reporting.
-const INPUT_COST_PER_1M = 0.30;
-const OUTPUT_COST_PER_1M = 2.50;
+// Approximate Gemini Flash-Lite pricing (USD per 1M tokens) for M6 evaluation reporting.
+const INPUT_COST_PER_1M = 0.10;
+const OUTPUT_COST_PER_1M = 0.40;
 
 export function buildGenieSystemPrompt(user: AuthenticatedUser): string {
   const { profile } = user;

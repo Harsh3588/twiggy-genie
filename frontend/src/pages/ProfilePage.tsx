@@ -1,14 +1,23 @@
 import { useState } from 'react';
-import { Save, ShieldCheck, Menu, CheckCircle2 } from 'lucide-react';
+import { Save, ShieldCheck, Menu, CheckCircle2, Ban, Utensils } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useToast } from '../contexts/ToastContext';
 import { api } from '../lib/api';
 import type { DietPreference } from '../types';
 
 const CITIES = ['Bengaluru', 'Mumbai', 'Delhi', 'Hyderabad', 'Pune', 'Chennai'];
 const ALLERGENS = ['peanut', 'tree_nut', 'dairy', 'gluten', 'soy', 'egg', 'shellfish'];
 
+const DIET_META: Record<DietPreference, { label: string; desc: string }> = {
+  veg: { label: 'Vegetarian', desc: 'Veg dishes only (no egg or meat)' },
+  jain: { label: 'Jain', desc: 'Strictly Jain-friendly veg dishes only' },
+  eggetarian: { label: 'Eggetarian', desc: 'Veg + egg dishes (no meat/seafood)' },
+  nonveg: { label: 'Non-Veg', desc: 'All permitted dishes (allergens still blocked)' },
+};
+
 export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () => void }) {
   const { user, setProfile } = useAuth();
+  const { showToast } = useToast();
   const profile = user!.profile;
 
   const [name, setName] = useState(profile.name);
@@ -22,6 +31,7 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
   const [error, setError] = useState<string | null>(null);
 
   const toggleAllergen = (a: string) => {
+    setSaved(false);
     setAllergens((prev) => (prev.includes(a) ? prev.filter((x) => x !== a) : [...prev, a]));
   };
 
@@ -41,8 +51,11 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
       });
       setProfile(res.profile);
       setSaved(true);
+      showToast('Safety & taste profile updated!', 'success');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update profile');
+      const msg = err instanceof Error ? err.message : 'Failed to update profile';
+      setError(msg);
+      showToast(msg, 'error');
     } finally {
       setSaving(false);
     }
@@ -66,7 +79,7 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
       <div className="mx-auto w-full max-w-2xl p-4 sm:p-6">
         <form
           onSubmit={handleSave}
-          className="space-y-5 rounded-3xl border border-stone-200/80 bg-white p-6 shadow-soft"
+          className="fade-up space-y-5 rounded-3xl border border-stone-200/80 bg-white p-6 shadow-soft"
         >
           <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
             <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
@@ -82,7 +95,10 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
               <input
                 required
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setSaved(false);
+                }}
                 className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm outline-none focus:border-brand-400 focus:bg-white"
               />
             </div>
@@ -90,7 +106,10 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
               <label className="mb-1.5 block text-xs font-semibold text-stone-700">City</label>
               <select
                 value={city}
-                onChange={(e) => setCity(e.target.value)}
+                onChange={(e) => {
+                  setCity(e.target.value);
+                  setSaved(false);
+                }}
                 className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm outline-none focus:border-brand-400 focus:bg-white"
               >
                 {CITIES.map((c) => (
@@ -109,7 +128,10 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
               </label>
               <input
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  setSaved(false);
+                }}
                 className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm outline-none focus:border-brand-400 focus:bg-white"
               />
             </div>
@@ -121,7 +143,10 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
                 type="number"
                 min={50}
                 value={budget}
-                onChange={(e) => setBudget(e.target.value)}
+                onChange={(e) => {
+                  setBudget(e.target.value);
+                  setSaved(false);
+                }}
                 placeholder="500"
                 className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm outline-none focus:border-brand-400 focus:bg-white"
               />
@@ -132,28 +157,44 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
             <label className="mb-2 block text-xs font-semibold text-stone-700">
               Dietary Preference
             </label>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {(['veg', 'jain', 'eggetarian', 'nonveg'] as DietPreference[]).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => setDiet(option)}
-                  className={`rounded-xl border px-3 py-2.5 text-xs font-semibold capitalize transition ${
-                    diet === option
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                  }`}
-                >
-                  {option}
-                </button>
-              ))}
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              {(['veg', 'jain', 'eggetarian', 'nonveg'] as DietPreference[]).map((option) => {
+                const active = diet === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => {
+                      setDiet(option);
+                      setSaved(false);
+                    }}
+                    className={`rounded-2xl border p-3 text-left transition ${
+                      active
+                        ? 'border-brand-500 bg-brand-50/70 ring-1 ring-brand-200'
+                        : 'border-stone-200 bg-white hover:bg-stone-50'
+                    }`}
+                  >
+                    <p
+                      className={`text-xs font-bold ${active ? 'text-brand-700' : 'text-stone-800'}`}
+                    >
+                      {DIET_META[option].label}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-stone-500">{DIET_META[option].desc}</p>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-semibold text-stone-700">
-              Allergens Strictly Blocked
-            </label>
+            <div className="mb-2 flex items-center justify-between">
+              <label className="text-xs font-semibold text-stone-700">
+                Allergens Strictly Blocked
+              </label>
+              <span className="text-[11px] font-medium text-stone-400">
+                {allergens.length} selected
+              </span>
+            </div>
             <div className="flex flex-wrap gap-2">
               {ALLERGENS.map((a) => {
                 const active = allergens.includes(a);
@@ -162,17 +203,34 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
                     key={a}
                     type="button"
                     onClick={() => toggleAllergen(a)}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs font-medium capitalize transition ${
+                    className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
                       active
                         ? 'border-rose-400 bg-rose-50 text-rose-700'
                         : 'border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100'
                     }`}
                   >
+                    {active && <Ban className="h-3 w-3" />}
                     {a.replace('_', ' ')}
                   </button>
                 );
               })}
             </div>
+          </div>
+
+          {/* Live active-guardrail summary */}
+          <div className="rounded-2xl border border-stone-200 bg-stone-50/80 p-4 text-xs">
+            <p className="flex items-center gap-1.5 font-semibold text-stone-800">
+              <Utensils className="h-3.5 w-3.5 text-brand-500" />
+              Live Guardrail Preview
+            </p>
+            <p className="mt-1 text-stone-600">
+              Showing open restaurants in <strong>{city}</strong> · Diet:{' '}
+              <strong>{DIET_META[diet].label}</strong> · Blocking:{' '}
+              <strong>
+                {allergens.length > 0 ? allergens.map((a) => a.replace('_', ' ')).join(', ') : 'none'}
+              </strong>
+              {budget ? ` · Warning above ₹${budget}` : ''}.
+            </p>
           </div>
 
           {error && (
@@ -192,7 +250,7 @@ export function ProfilePage({ onOpenMobileSidebar }: { onOpenMobileSidebar: () =
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600 disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-600 active:scale-[0.99] disabled:opacity-50"
             >
               <Save className="h-4 w-4" />
               {saving ? 'Saving…' : 'Save Preferences'}

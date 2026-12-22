@@ -219,8 +219,8 @@ export async function searchRestaurants(
 
     if (safeDishes.length === 0) continue;
 
-    // Score matching against restaurant name, cuisine, or dish names.
-    const restText = `${r.name} ${r.cuisine} ${sanitizeUntrustedText(r.description).sanitized}`.toLowerCase();
+    // Score matching against restaurant ID, name, cuisine, or dish names.
+    const restText = `${r.id} ${r.name} ${r.cuisine} ${sanitizeUntrustedText(r.description).sanitized}`.toLowerCase();
     const matchingDishes = q
       ? safeDishes.filter((d) => d.name.toLowerCase().includes(q))
       : safeDishes;
