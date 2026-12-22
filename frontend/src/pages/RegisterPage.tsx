@@ -50,8 +50,47 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#FAF8F5] p-6">
-      <div className="w-full max-w-xl rounded-3xl border border-stone-200/80 bg-white p-8 shadow-card">
+    <div className="flex min-h-screen bg-[#FAF8F5]">
+      <div className="hidden w-[400px] shrink-0 flex-col justify-between bg-gradient-to-br from-[#1C1917] via-[#7C2D12] to-[#C2410C] p-10 text-white lg:flex xl:w-[440px]">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-xl font-extrabold tracking-tight">Twiggy Genie</h2>
+            <p className="text-xs text-white/75">Safe AI Food Ordering</p>
+          </div>
+        </div>
+
+        <div className="space-y-5">
+          <h3 className="font-display text-3xl font-extrabold leading-tight">
+            Your diet & allergies, enforced on the backend.
+          </h3>
+          <p className="text-sm leading-relaxed text-white/85">
+            Set your preferences once — every restaurant search, menu fetch, cart addition, and
+            order confirmation automatically honors your safety rules.
+          </p>
+          <div className="space-y-2.5 rounded-2xl border border-white/15 bg-white/10 p-4 text-xs backdrop-blur-sm">
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" />
+              <span><strong>Safe / Veg / Live:</strong> green checks on every safe dish</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#D97706]" />
+              <span><strong>Warning:</strong> budget & ₹2,000+ double-confirmation</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#DC2626]" />
+              <span><strong>Danger:</strong> allergens & closed restaurants blocked</span>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-xs text-white/65">120 Restaurants · 3,000 Dishes · 8 MCP Tools</p>
+      </div>
+
+      <div className="flex flex-1 items-center justify-center p-6">
+        <div className="w-full max-w-xl rounded-3xl border border-[#E7E2DC] bg-white p-8 shadow-card">
         <div className="mb-5 flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-500 text-white shadow-sm">
             <Sparkles className="h-5 w-5" />
@@ -211,12 +250,13 @@ export function RegisterPage() {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-sm text-stone-500">
+        <p className="mt-5 text-center text-sm text-[#57534E]">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-brand-600 hover:underline">
+          <Link to="/login" className="font-semibold text-[#C2410C] hover:text-[#9A3412] hover:underline">
             Sign in
           </Link>
         </p>
+      </div>
       </div>
     </div>
   );

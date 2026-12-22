@@ -387,19 +387,19 @@ export function GeniePage({
                 onClick={() => setTab('chat')}
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   tab === 'chat'
-                    ? 'bg-white text-stone-900 shadow-sm'
-                    : 'text-stone-500 hover:text-stone-800'
+                    ? 'bg-[#FFF1E6] text-[#C2410C] shadow-sm'
+                    : 'text-[#57534E] hover:text-[#1C1917]'
                 }`}
               >
-                <Sparkles className="h-3.5 w-3.5 text-brand-500" />
+                <Sparkles className="h-3.5 w-3.5" />
                 Genie Chat
               </button>
               <button
                 onClick={() => setTab('browse')}
                 className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   tab === 'browse'
-                    ? 'bg-white text-stone-900 shadow-sm'
-                    : 'text-stone-500 hover:text-stone-800'
+                    ? 'bg-[#FFF1E6] text-[#C2410C] shadow-sm'
+                    : 'text-[#57534E] hover:text-[#1C1917]'
                 }`}
               >
                 <UtensilsCrossed className="h-3.5 w-3.5" />
@@ -471,7 +471,7 @@ export function GeniePage({
                 {messages.length === 0 ? (
                   <div className="fade-up space-y-5">
                     {/* Hero welcome card */}
-                    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-brand-600 via-brand-500 to-amber-500 p-6 text-white shadow-card">
+                    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#1C1917] via-[#7C2D12] to-[#C2410C] p-6 text-white shadow-card">
                       <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
                         <div className="max-w-lg">
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11px] font-semibold backdrop-blur">

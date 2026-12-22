@@ -121,12 +121,12 @@ export function ConfirmationModal({ preview, submitting, error, onConfirm, onClo
           )}
 
           {needsExtra && (
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-900">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-xs text-amber-900">
               <input
                 type="checkbox"
                 checked={highValueChecked}
                 onChange={(e) => setHighValueChecked(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-rose-300 text-brand-600 focus:ring-brand-500"
+                className="mt-0.5 h-4 w-4 rounded border-amber-400 text-[#C2410C] focus:ring-[#C2410C]"
               />
               <span>
                 <strong>High-value order confirmation required:</strong> This total of{' '}

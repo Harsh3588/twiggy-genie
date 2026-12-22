@@ -40,7 +40,7 @@ export function Sidebar({
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-stone-200/80 bg-white">
       <div className="flex items-center gap-2.5 border-b border-stone-100 px-4 py-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-amber-500 text-white shadow-sm">
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#1C1917] to-[#C2410C] text-white shadow-sm">
           <Sparkles className="h-5 w-5" />
         </div>
         <div>

@@ -70,7 +70,7 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen bg-[#FAF8F5]">
-      <div className="hidden flex-1 flex-col justify-between bg-gradient-to-br from-brand-600 via-brand-500 to-amber-500 p-10 text-white lg:flex xl:p-12">
+      <div className="hidden flex-1 flex-col justify-between bg-gradient-to-br from-[#1C1917] via-[#7C2D12] to-[#C2410C] p-10 text-white lg:flex xl:p-12">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
             <Sparkles className="h-6 w-6" />

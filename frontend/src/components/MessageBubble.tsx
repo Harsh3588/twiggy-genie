@@ -88,7 +88,7 @@ export function MessageBubble({
 
   return (
     <div className="flex gap-2.5">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-amber-500 text-white shadow-sm">
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#1C1917] to-[#C2410C] text-white shadow-sm">
         <Sparkles className="h-4 w-4" />
       </div>
       <div className="min-w-0 max-w-[86%] flex-1">

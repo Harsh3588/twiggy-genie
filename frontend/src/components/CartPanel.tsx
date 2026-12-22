@@ -269,8 +269,8 @@ export function CartPanel({
             )}
 
             {cart!.requires_high_value_confirm && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] text-rose-900">
-                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+              <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-[11px] text-amber-900">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D97706]" />
                 <span>Orders above ₹2,000 require an extra explicit confirmation step.</span>
               </div>
             )}
